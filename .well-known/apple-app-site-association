@@ -6,9 +6,16 @@
         "appID": "RWBH9J96W3.com.screendemons.app",
         "paths": [
           "/invite",
-          "/invite/*"
+          "/invite/*",
+          "/table",
+          "/table/*"
         ]
       }
+    ]
+  },
+  "appclips": {
+    "apps": [
+      "RWBH9J96W3.com.screendemons.app.Clip"
     ]
   }
 }

@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Phones down | Screen Demons</title>
+  <meta name="description" content="Phones on the table. First to pick up loses. Join with no install.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#EFEAFF">
+  <meta property="og:title" content="Phones down. First to pick up loses.">
+  <meta property="og:description" content="Join the table. No install needed.">
+  <meta property="og:image" content="https://screendemons.app/og-image-v3.png">
+  <!-- iPhone: offers the App Clip, or the app if it's already installed. -->
+  <meta name="apple-itunes-app" content="app-id=6796334366, app-clip-bundle-id=com.screendemons.app.Clip, app-clip-display=card">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #1E2A29; --body: #4A5F5C; --muted: #5F7976; --line: #D5E7E1; --lip: #BCD6CD;
+      --accent: #27807B; --accent-ink: #1C5F5B; --violet: #6E5BC9; --violet-lip: #4A3AA6; --red: #D9534A;
+      --fill: #F0F5F3; --surface: #FFFFFF;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: "Nunito Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink);
+      background: linear-gradient(#EFEAFF, #F3F6E6); transition: background 0.5s;
+      display: flex; flex-direction: column; min-height: 100dvh; overscroll-behavior: none;
+    }
+    body[data-world="calm"] { background: linear-gradient(#DCEEF8, #EAF5F2); }
+    body[data-world="lost"] { background: linear-gradient(#FBDFDA, #FFF0E0); }
+    body[data-world="won"] { background: linear-gradient(#D9EFE9, #EEF4D2); }
+    main { flex: 1; display: flex; flex-direction: column; }
+    .sky { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+      gap: 8px; padding: max(24px, env(safe-area-inset-top)) 20px 16px; }
+    h1 { font-family: Fredoka, system-ui, sans-serif; font-weight: 700; font-size: 32px; line-height: 39px; margin: 0; text-wrap: balance; }
+    p { margin: 0; }
+    .line { font-size: 17px; line-height: 24px; color: var(--body); max-width: 340px; text-wrap: balance; }
+    .treat { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 14px; border-radius: 999px; background: var(--surface);
+      font-family: Fredoka, system-ui, sans-serif; font-weight: 500; font-size: 15px; }
+    .count { font-family: Fredoka, system-ui, sans-serif; font-weight: 700; font-size: 72px; line-height: 80px; font-variant-numeric: tabular-nums; }
+    .demon { display: block; width: min(52vw, 220px); height: auto; margin: 0 auto -9px; position: relative; z-index: 2; }
+    .sheet { position: relative; z-index: 1; background: var(--surface); border-radius: 32px 32px 0 0;
+      padding: 24px 20px calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
+    label { font-family: Fredoka, system-ui, sans-serif; font-weight: 500; font-size: 16px; }
+    input { width: 100%; min-height: 54px; padding: 0 14px; font: inherit; font-size: 17px; color: var(--ink);
+      background: var(--fill); border: 2px solid transparent; border-radius: 14px; outline: none; }
+    input:focus { border-color: var(--accent); }
+    .btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; padding: 0 16px; border: 0; border-radius: 18px;
+      border-bottom: 5px solid var(--accent-ink); background: var(--accent); color: #fff; cursor: pointer; text-decoration: none;
+      font-family: Fredoka, system-ui, sans-serif; font-weight: 500; font-size: 18px; }
+    .btn:active { border-bottom-width: 2px; margin-top: 3px; }
+    .btn:focus-visible, .link:focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; }
+    .btn[disabled] { opacity: 0.45; cursor: default; }
+    .btn.violet { background: var(--violet); border-bottom-color: var(--violet-lip); }
+    .link { align-self: center; min-height: 40px; padding: 8px 12px; border: 0; background: none; cursor: pointer; font: inherit; font-weight: 600; font-size: 15px; color: var(--accent-ink); text-decoration: none; }
+    .seats { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+    .seat { padding: 8px 14px; border-radius: 999px; background: var(--fill); font-weight: 600; font-size: 15px; }
+    .seat.me { background: #EEEAFF; color: var(--violet-lip); font-weight: 700; }
+    .note { font-size: 14px; line-height: 19px; color: var(--muted); text-align: center; }
+    .error { font-size: 14px; line-height: 19px; color: #A6352A; text-align: center; }
+    @media (prefers-reduced-motion: no-preference) {
+      .rise { animation: rise 0.45s cubic-bezier(.2, .7, .2, 1); }
+      @keyframes rise { from { transform: translateY(60px); opacity: 0; } to { transform: none; opacity: 1; } }
+    }
+  </style>
+</head>
+<body>
+  <main id="app" aria-live="polite"></main>
+  <noscript><p class="line" style="padding:24px;text-align:center">This game needs JavaScript switched on.</p></noscript>
+
+  <script>
+    'use strict';
+    const SUPABASE_URL = 'https://yforpwhzggywkuomzzig.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_41wAERvMC_cXmYS-oTPg5w_FtHink9D';
+    const STORE = /iPad|iPhone|iPod/.test(navigator.userAgent)
+      ? { url: 'https://apps.apple.com/app/id6796334366', label: 'Get the app on the App Store' }
+      : { url: 'https://play.google.com/store/apps/details?id=com.screendemons.app', label: 'Get the app on Google Play' };
+    const DEMON = { calm: '/assets/table/calm.webp', active: '/assets/table/awake.webp', fed: '/assets/table/fed.webp' };
+    const MESSAGES = {
+      table_battle_not_found: ['This table isn’t here', 'It may have ended, or the code is wrong. Ask them to show you the QR again.'],
+      table_battle_started: ['This table has started', 'Phones are already down. Catch the next one.'],
+      table_battle_finished: ['This table has finished', 'Ask them to start a new one.'],
+      table_battle_full: ['This table is full', 'A table holds 12 people.'],
+    };
+
+    const code = (new URLSearchParams(location.search).get('code') || '').trim().toUpperCase();
+    const savedKey = 'table:' + code;
+    const app = document.getElementById('app');
+    let me = null;             // { guest_id, secret, name }
+    let table = null;          // the last answer from the server
+    let clockAhead = 0;        // how far the server's clock is ahead of this phone's
+    let pollTimer = null;
+    let tickTimer = null;
+    let wakeLock = null;
+    let reported = false;
+    let lastScreen = '';
+
+    async function rpc(name, args, keepalive) {
+      const headers = { 'Content-Type': 'application/json', apikey: SUPABASE_KEY };
+      if (SUPABASE_KEY.startsWith('eyJ')) headers.Authorization = 'Bearer ' + SUPABASE_KEY;
+      const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/' + name, { method: 'POST', headers, body: JSON.stringify(args), keepalive: !!keepalive });
+      const text = await res.text();
+      const data = text ? JSON.parse(text) : null;
+      if (!res.ok) throw new Error((data && data.message) || 'network');
+      return data;
+    }
+
+    function esc(value) {
+      const d = document.createElement('div');
+      d.textContent = value == null ? '' : String(value);
+      return d.innerHTML;
+    }
+
+    function render(key, world, demon, sky, sheet) {
+      document.body.dataset.world = world;
+      const fresh = key !== lastScreen;
+      lastScreen = key;
+      app.innerHTML =
+        '<div class="sky">' + sky + '</div>' +
+        '<div class="' + (fresh ? 'rise' : '') + '">' +
+          '<img class="demon" src="' + DEMON[demon] + '" alt="" width="220" height="132">' +
+          '<div class="sheet">' + sheet + '</div>' +
+        '</div>';
+    }
+
+    function showError(title, line) {
+      stopTimers();
+      render('error', '', 'active', '<h1>' + esc(title) + '</h1><p class="line">' + esc(line) + '</p>',
+        '<a class="btn" href="' + STORE.url + '">' + STORE.label + '</a>');
+    }
+
+    function treatLine(t) {
+      return t.treat_title ? '<div class="treat">' + esc(t.treat_emoji || '') + ' Loser buys ' + esc(t.treat_title) + '</div>' : '';
+    }
+
+    const lengthOf = (m) => (m < 60 ? m + ' min' : m % 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m / 60 + ' h');
+
+    // ---- Joining ------------------------------------------------------------------------------------
+    function showJoin(preview, problem) {
+      render('join', '', 'active',
+        '<h1>' + esc(preview.host) + '’s table</h1>' +
+        '<p class="line">' + lengthOf(preview.minutes) + '. Phones down. First to pick up loses.</p>' + treatLine(preview),
+        '<form id="join"><label for="name">Your name</label>' +
+        '<input id="name" name="name" maxlength="20" autocomplete="given-name" autocapitalize="words" enterkeyhint="go" required style="margin:8px 0 12px">' +
+        (problem ? '<p class="error" style="margin-bottom:12px">' + esc(problem) + '</p>' : '') +
+        '<button class="btn" type="submit">Join the table</button></form>' +
+        '<p class="note">No install, no account.</p>' +
+        '<a class="link" href="' + STORE.url + '">Or get the full app</a>');
+      const form = document.getElementById('join');
+      const input = document.getElementById('name');
+      input.value = localStorage.getItem('table:name') || '';
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = input.value.trim();
+        if (!name) return;
+        form.querySelector('button').disabled = true;
+        keepAwake(); // Needs this tap, on some browsers.
+        try {
+          const joined = await rpc('guest_join_table', { p_code: code, p_name: name });
+          me = { guest_id: joined.guest_id, secret: joined.secret, name };
+          localStorage.setItem(savedKey, JSON.stringify(me));
+          localStorage.setItem('table:name', name);
+          poll();
+        } catch (error) {
+          if (error.message === 'invalid_name') return showJoin(preview, 'Try a different name.');
+          if (error.message in MESSAGES) return showError(...MESSAGES[error.message]);
+          showJoin(preview, 'That didn’t go through. Check your connection.');
+        }
+      });
+    }
+
+    // ---- Keeping the screen on ------------------------------------------------------------------------
+    async function keepAwake() {
+      if (!('wakeLock' in navigator) || wakeLock) return;
+      try {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
+      } catch {
+        wakeLock = null;
+      }
+    }
+
+    // ---- Picking up -------------------------------------------------------------------------------------
+    // The page going out of view is the pick-up: another app, the home screen, or locking the phone.
+    function pickedUp() {
+      if (reported || !me || !table || table.status !== 'live') return;
+      reported = true;
+      // keepalive lets this finish even though the page is going away.
+      rpc('guest_picked_up', { p_guest: me.guest_id, p_secret: me.secret }, true).catch(() => { reported = false; });
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        pickedUp();
+      } else {
+        keepAwake();
+        if (me) poll();
+      }
+    });
+    window.addEventListener('pagehide', pickedUp);
+
+    // ---- The table -----------------------------------------------------------------------------------------
+    function stopTimers() {
+      clearTimeout(pollTimer);
+      clearInterval(tickTimer);
+      tickTimer = null;
+    }
+
+    async function poll() {
+      clearTimeout(pollTimer);
+      try {
+        table = await rpc('guest_table_state', { p_guest: me.guest_id, p_secret: me.secret });
+        clockAhead = Date.parse(table.now) - Date.now();
+        draw();
+        if (table.status === 'live' && document.visibilityState === 'hidden') pickedUp();
+      } catch (error) {
+        if (error.message === 'table_battle_not_found') {
+          localStorage.removeItem(savedKey);
+          return showError(...MESSAGES.table_battle_not_found);
+        }
+        // A dropped connection isn't the end: the server allows 90 seconds of quiet.
+      }
+      if (!table || table.status === 'lobby' || table.status === 'live') {
+        pollTimer = setTimeout(poll, table && table.status === 'live' ? 5000 : 2000);
+      }
+    }
+
+    const nameOf = (id) => {
+      const seat = table.players.find((p) => p.user_id === id);
+      return seat ? (seat.name || seat.username || 'Someone').split(' ')[0] : 'Someone';
+    };
+
+    function draw() {
+      if (table.status === 'lobby') return drawLobby();
+      if (table.status === 'live') return drawLive();
+      if (table.status === 'cancelled') {
+        localStorage.removeItem(savedKey);
+        return showError('The table’s off', 'The host cancelled this one.');
+      }
+      drawDone();
+    }
+
+    function drawLobby() {
+      const host = nameOf(table.host_id);
+      const seats = table.players.map((p) => '<span class="seat' + (p.user_id === me.guest_id ? ' me' : '') + '">' + esc((p.name || p.username || 'Someone').split(' ')[0]) + '</span>').join('');
+      render('lobby', '', 'active',
+        '<h1>You’re in</h1><p class="line">Waiting for ' + esc(host) + ' to start. Keep this page open.</p>' + treatLine(table),
+        '<div class="seats">' + seats + '</div><button class="link" id="leave" type="button">Leave the table</button>');
+      document.getElementById('leave').addEventListener('click', async () => {
+        stopTimers();
+        await rpc('guest_leave_table', { p_guest: me.guest_id, p_secret: me.secret }).catch(() => {});
+        localStorage.removeItem(savedKey);
+        me = null;
+        table = null;
+        start();
+      });
+    }
+
+    function clockText() {
+      const left = Math.max(0, Math.ceil((Date.parse(table.ends_at) - (Date.now() + clockAhead)) / 1000));
+      const h = Math.floor(left / 3600);
+      const m = Math.floor((left % 3600) / 60);
+      const s = String(left % 60).padStart(2, '0');
+      return h ? h + ':' + String(m).padStart(2, '0') + ':' + s : m + ':' + s;
+    }
+
+    function drawLive() {
+      keepAwake();
+      render('live', 'calm', 'calm',
+        '<p class="line">Phone down. First to pick up loses.</p><div class="count" id="count" role="timer">' + clockText() + '</div>' + treatLine(table),
+        '<p class="note">Leave this page or lock your phone and you lose.' +
+        ('wakeLock' in navigator ? '' : ' Set your screen to stay on, because this browser can’t keep it awake.') + '</p>');
+      if (!tickTimer) {
+        tickTimer = setInterval(() => {
+          const el = document.getElementById('count');
+          if (el) el.textContent = clockText();
+        }, 1000);
+      }
+    }
+
+    function drawDone() {
+      stopTimers();
+      localStorage.removeItem(savedKey);
+      if (wakeLock) wakeLock.release().catch(() => {});
+      const lost = table.loser_id === me.guest_id;
+      const nobody = !table.loser_id;
+      const who = nobody ? '' : nameOf(table.loser_id);
+      const title = nobody ? 'Nobody picked up!' : lost ? 'You picked up first' : who + ' picked up first';
+      const line = nobody
+        ? 'Phones stayed down the whole time. You all win.'
+        : table.treat_title
+          ? (lost ? 'You buy ' : who + ' buys ') + table.treat_title + '.'
+          : lost ? 'You lost this one.' : 'Phones can come back up.';
+      render('done', lost ? 'lost' : 'won', lost ? 'fed' : 'calm',
+        '<h1>' + esc(title) + '</h1><p class="line">' + esc(line) + '</p>',
+        '<p class="line" style="text-align:center">Battle your friends from anywhere, and starve your screen demon.</p>' +
+        '<a class="btn violet" href="' + STORE.url + '">' + STORE.label + '</a>');
+    }
+
+    // ---- Start ---------------------------------------------------------------------------------------------
+    async function start() {
+      if (!/^[A-Z2-9]{6}$/.test(code)) return showError('This QR doesn’t look right', 'Ask them to show you the table’s QR again.');
+      try {
+        const saved = JSON.parse(localStorage.getItem(savedKey) || 'null');
+        if (saved && saved.guest_id && saved.secret) {
+          me = saved;
+          return poll();
+        }
+      } catch {
+        // Nothing usable saved; join as usual.
+      }
+      try {
+        const preview = await rpc('guest_table_preview', { p_code: code });
+        if (preview.status === 'done') return showError(...MESSAGES.table_battle_finished);
+        if (preview.status !== 'lobby') return showError(...MESSAGES.table_battle_started);
+        showJoin(preview);
+      } catch (error) {
+        const known = MESSAGES[error.message];
+        if (known) showError(...known);
+        else showError('Can’t reach the table', 'Check your connection and scan the QR again.');
+      }
+    }
+    start();
+  </script>
+</body>
+</html>
