@@ -88,14 +88,13 @@
 
     const code = (new URLSearchParams(location.search).get('code') || '').trim().toUpperCase();
     const savedKey = 'table:' + code;
+    const awayKey = 'table:' + code + ':away';
     const app = document.getElementById('app');
     let me = null;             // { guest_id, secret, name }
     let table = null;          // the last answer from the server
     let clockAhead = 0;        // how far the server's clock is ahead of this phone's
     let pollTimer = null;
     let tickTimer = null;
-    let wakeLock = null;
-    let reported = false;
     let lastScreen = '';
 
     async function rpc(name, args, keepalive) {
@@ -157,7 +156,6 @@
         const name = input.value.trim();
         if (!name) return;
         form.querySelector('button').disabled = true;
-        keepAwake(); // Needs this tap, on some browsers.
         try {
           const joined = await rpc('guest_join_table', { p_code: code, p_name: name });
           me = { guest_id: joined.guest_id, secret: joined.secret, name };
@@ -172,35 +170,41 @@
       });
     }
 
-    // ---- Keeping the screen on ------------------------------------------------------------------------
-    async function keepAwake() {
-      if (!('wakeLock' in navigator) || wakeLock) return;
+    // ---- Picking up -------------------------------------------------------------------------------------
+    // Locking the phone is fine: that's phones down. A browser can't tell locking from switching apps, so
+    // going out of view only notes the time. Coming back while the game is on is the pick-up. It's kept
+    // in storage, so a page the browser reloads on unlock still counts.
+    let away = 0;
+    function awayAt() {
+      if (away) return away;
+      try { return Number(localStorage.getItem(awayKey)) || 0; } catch { return 0; }
+    }
+    function setAway(at) {
+      away = at;
       try {
-        wakeLock = await navigator.wakeLock.request('screen');
-        wakeLock.addEventListener('release', () => { wakeLock = null; });
+        if (at) localStorage.setItem(awayKey, String(at));
+        else localStorage.removeItem(awayKey);
       } catch {
-        wakeLock = null;
+        // Storage blocked: it's still remembered until a reload.
       }
     }
 
-    // ---- Picking up -------------------------------------------------------------------------------------
-    // The page going out of view is the pick-up: another app, the home screen, or locking the phone.
-    function pickedUp() {
-      if (reported || !me || !table || table.status !== 'live') return;
-      reported = true;
-      // keepalive lets this finish even though the page is going away.
-      rpc('guest_picked_up', { p_guest: me.guest_id, p_secret: me.secret }, true).catch(() => { reported = false; });
+    // True if the page went out of view after the game started and is back before it ended.
+    function cameBackDuringGame() {
+      const at = awayAt();
+      return !!at && document.visibilityState === 'visible' && table.status === 'live' && at >= Date.parse(table.started_at);
     }
 
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') {
-        pickedUp();
-      } else {
-        keepAwake();
-        if (me) poll();
-      }
+      if (!me) return;
+      if (document.visibilityState === 'hidden') setAway(Date.now() + clockAhead);
+      else poll();
     });
-    window.addEventListener('pagehide', pickedUp);
+
+    function forget() {
+      try { localStorage.removeItem(savedKey); } catch {}
+      setAway(0);
+    }
 
     // ---- The table -----------------------------------------------------------------------------------------
     function stopTimers() {
@@ -212,13 +216,20 @@
     async function poll() {
       clearTimeout(pollTimer);
       try {
-        table = await rpc('guest_table_state', { p_guest: me.guest_id, p_secret: me.secret });
+        const pass = { p_guest: me.guest_id, p_secret: me.secret };
+        table = await rpc('guest_table_state', pass);
         clockAhead = Date.parse(table.now) - Date.now();
+        if (cameBackDuringGame()) {
+          // The server decides: after the end time, nobody loses.
+          await rpc('guest_picked_up', pass);
+          table = await rpc('guest_table_state', pass);
+        }
+        // Once back on screen, what happened while away is settled. If the report failed, the next check retries it.
+        if (document.visibilityState === 'visible') setAway(0);
         draw();
-        if (table.status === 'live' && document.visibilityState === 'hidden') pickedUp();
       } catch (error) {
         if (error.message === 'table_battle_not_found') {
-          localStorage.removeItem(savedKey);
+          forget();
           return showError(...MESSAGES.table_battle_not_found);
         }
         // A dropped connection isn't the end: the server allows 90 seconds of quiet.
@@ -237,7 +248,7 @@
       if (table.status === 'lobby') return drawLobby();
       if (table.status === 'live') return drawLive();
       if (table.status === 'cancelled') {
-        localStorage.removeItem(savedKey);
+        forget();
         return showError('The table’s off', 'The host cancelled this one.');
       }
       drawDone();
@@ -247,12 +258,12 @@
       const host = nameOf(table.host_id);
       const seats = table.players.map((p) => '<span class="seat' + (p.user_id === me.guest_id ? ' me' : '') + '">' + esc((p.name || p.username || 'Someone').split(' ')[0]) + '</span>').join('');
       render('lobby', '', 'active',
-        '<h1>You’re in</h1><p class="line">Waiting for ' + esc(host) + ' to start. Keep this page open.</p>' + treatLine(table),
+        '<h1>You’re in</h1><p class="line">Waiting for ' + esc(host) + ' to start. Keep this page open, then lock your phone when it starts.</p>' + treatLine(table),
         '<div class="seats">' + seats + '</div><button class="link" id="leave" type="button">Leave the table</button>');
       document.getElementById('leave').addEventListener('click', async () => {
         stopTimers();
         await rpc('guest_leave_table', { p_guest: me.guest_id, p_secret: me.secret }).catch(() => {});
-        localStorage.removeItem(savedKey);
+        forget();
         me = null;
         table = null;
         start();
@@ -267,12 +278,15 @@
       return h ? h + ':' + String(m).padStart(2, '0') + ':' + s : m + ':' + s;
     }
 
+    // The end as a time of day, so people know from the lock screen when it's safe to unlock.
+    function endsAtText() {
+      return new Date(Date.parse(table.ends_at) - clockAhead).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    }
+
     function drawLive() {
-      keepAwake();
       render('live', 'calm', 'calm',
-        '<p class="line">Phone down. First to pick up loses.</p><div class="count" id="count" role="timer">' + clockText() + '</div>' + treatLine(table),
-        '<p class="note">Leave this page or lock your phone and you lose.' +
-        ('wakeLock' in navigator ? '' : ' Set your screen to stay on, because this browser can’t keep it awake.') + '</p>');
+        '<p class="line">Lock your phone and put it face down.</p><div class="count" id="count" role="timer">' + clockText() + '</div>' + treatLine(table),
+        '<p class="note">It ends at ' + esc(endsAtText()) + '. Unlock your phone or leave this page before then and you lose.</p>');
       if (!tickTimer) {
         tickTimer = setInterval(() => {
           const el = document.getElementById('count');
@@ -283,8 +297,7 @@
 
     function drawDone() {
       stopTimers();
-      localStorage.removeItem(savedKey);
-      if (wakeLock) wakeLock.release().catch(() => {});
+      forget();
       const lost = table.loser_id === me.guest_id;
       const nobody = !table.loser_id;
       const who = nobody ? '' : nameOf(table.loser_id);
