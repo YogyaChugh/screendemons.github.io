@@ -5,20 +5,21 @@ on:
     branches:
       - main
     paths:
-      # Change these paths to match exactly where the markdown files live in your repo
       - 'privacypolicy.md'
       - 'terms.md'
+
+# The job only calls the worker; it needs no access to the repository.
+permissions: {}
 
 jobs:
   notify-users:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v3
-
       - name: Trigger Cloudflare Worker
+        env:
+          # From the environment, so the secret never appears in the command itself.
+          LEGAL_WEBHOOK_SECRET: ${{ secrets.LEGAL_WEBHOOK_SECRET }}
         run: |
-          # Replace the URL below with your actual deployed Cloudflare Worker URL
-          curl -X POST "https://notify-legal-updates.screendemons.workers.dev" \
-          -H "Content-Type: application/json" \
-          -d '{"secret": "${{ secrets.LEGAL_WEBHOOK_SECRET }}"}'
+          jq -n --arg secret "$LEGAL_WEBHOOK_SECRET" '{secret: $secret}' \
+          | curl --fail-with-body -sS -X POST "https://notify-legal-updates.screendemons.workers.dev" \
+              -H "Content-Type: application/json" --data-binary @-
